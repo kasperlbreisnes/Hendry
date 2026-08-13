@@ -1,0 +1,287 @@
+from pybricks.hubs import PrimeHub
+from pybricks.pupdevices import Motor, ColorSensor, UltrasonicSensor, ForceSensor
+from pybricks.parameters import Button, Color, Direction, Port, Side, Stop
+from pybricks.robotics import DriveBase
+from pybricks.tools import wait, StopWatch, multitask, run_task
+from urandom import randint
+
+hub = PrimeHub()
+leftWheel = Motor(Port.F, Direction.CLOCKWISE)
+rightWheel = Motor(Port.E, Direction.COUNTERCLOCKWISE)
+leftArm = Motor(Port.D, Direction.CLOCKWISE)
+rightArm = Motor(Port.C, Direction.COUNTERCLOCKWISE)
+fallen = UltrasonicSensor(Port.B)
+head = ColorSensor(Port.A)
+head.detectable_colors(
+    [Color.GREEN, Color.BLUE, Color.RED, Color.YELLOW, Color.MAGENTA, Color.NONE]
+)
+driver = DriveBase(leftWheel, rightWheel, 56, 106)
+colorReading = Color.NONE
+aloneTime = 0
+
+neutral = [
+    [0, 100, 0, 100, 0],
+    [0, 100, 0, 100, 0],
+    [0, 0, 0, 0, 0],
+    [0, 100, 100, 100, 0],
+    [0, 0, 0, 0, 0],
+]
+happy = [
+    [0, 100, 0, 100, 0],
+    [0, 100, 0, 100, 0],
+    [0, 0, 0, 0, 0],
+    [100, 0, 0, 0, 100],
+    [0, 100, 100, 100, 0],
+]
+sad = [
+    [0, 100, 0, 100, 0],
+    [0, 100, 0, 100, 0],
+    [0, 0, 0, 0, 0],
+    [0, 100, 100, 100, 0],
+    [100, 0, 0, 0, 100],
+]
+upsideDown = [
+    [0, 100, 100, 100, 0],
+    [100, 0, 0, 0, 100],
+    [0, 0, 0, 0, 0],
+    [0, 100, 0, 100, 0],
+    [0, 100, 0, 100, 0],
+]
+angry = [
+    [100, 100, 0, 100, 100],
+    [0, 100, 0, 100, 0],
+    [0, 0, 0, 0, 0],
+    [0, 100, 100, 100, 0],
+    [100, 100, 100, 100, 100],
+]
+craze = [
+    [100, 100, 0, 100, 100],
+    [100, 100, 0, 100, 100],
+    [0, 0, 0, 0, 0],
+    [0, 0, 100, 0, 0],
+    [0, 0, 0, 0, 0],
+]
+really = [
+    [0, 0, 0, 0, 0],
+    [100, 100, 0, 100, 100],
+    [0, 0, 0, 0, 0],
+    [100, 100, 100, 100, 100],
+    [0, 0, 0, 0, 0],
+]
+
+
+async def resetArms():
+    await multitask(
+        leftArm.run_target(speed=200, target_angle=0),
+        rightArm.run_target(speed=200, target_angle=0),
+    )
+
+
+async def reset():
+    global aloneTime
+    await resetArms()
+    hub.display.icon(neutral)
+    driver.settings(straight_speed=600, turn_rate=600)
+    aloneTime = 0
+
+
+async def waveArms(speed, distance, repeats):
+    await rightArm.run_angle(speed, distance / 2, Stop.BRAKE, True)
+    await leftArm.run_angle(speed, distance / 2, Stop.BRAKE, True)
+    for count in range(repeats):
+        await rightArm.run_angle(speed, -distance, Stop.BRAKE, True)
+        await leftArm.run_angle(speed, -distance, Stop.BRAKE, True)
+        await rightArm.run_angle(speed, distance, Stop.BRAKE, True)
+        await leftArm.run_angle(speed, distance, Stop.BRAKE, True)
+    await rightArm.run_angle(speed, -distance / 2, Stop.BRAKE, True)
+    await leftArm.run_angle(speed, -distance / 2, Stop.BRAKE, True)
+
+
+async def happyMove():
+    await driver.turn(360, Stop.BRAKE, True)
+    await driver.straight(50, Stop.BRAKE, True)
+    await driver.straight(-100, Stop.BRAKE, True)
+    await driver.straight(50, Stop.BRAKE, True)
+
+
+async def happyDance():
+    hub.display.icon(happy)
+    await multitask(waveArms(200, 45, 1), happyMove())
+    await wait(500)
+    await reset()
+
+
+async def sadMove():
+    await driver.turn(180, Stop.BRAKE, True)
+    await driver.straight(400, Stop.BRAKE, True)
+    await driver.turn(-180, Stop.BRAKE, True)
+
+
+async def sadWalk():
+    driver.settings(straight_speed=300, turn_rate=300)
+    hub.display.icon(sad)
+    await multitask(
+        sadMove(),
+        leftArm.run_target(speed=200, target_angle=135),
+        rightArm.run_target(speed=200, target_angle=135),
+    )
+    await wait(1000)
+    await resetArms()
+    await reset()
+
+
+async def angrySlap():
+    await rightArm.run_angle(200, 30, Stop.BRAKE, True)
+    for count in range(2):
+        await multitask(
+            rightArm.run_angle(200, -30, Stop.BRAKE, True),
+            leftArm.run_angle(200, 30, Stop.BRAKE, True),
+        )
+        await multitask(
+            rightArm.run_angle(200, 30, Stop.BRAKE, True),
+            leftArm.run_angle(200, -30, Stop.BRAKE, True),
+        )
+
+
+async def angryCharge():
+    hub.display.icon(angry)
+    await multitask(
+        leftArm.run_target(speed=200, target_angle=-90),
+        rightArm.run_target(speed=200, target_angle=-90),
+    )
+    driver.straight(300, Stop.BRAKE, True)
+    await angrySlap()
+    hub.display.icon(sad)
+    await multitask(resetArms(), driver.straight(-150, Stop.BRAKE, True))
+    await reset()
+
+
+async def crazeMove():
+    driver.settings(straight_speed=800, turn_rate=800)
+    await driver.arc(-100, distance=-628, then=Stop.NONE, wait=True)
+    await driver.arc(100, distance=-628, then=Stop.BRAKE, wait=True)
+
+
+async def crazeAct():
+    hub.display.icon(craze)
+    await wait(2000)
+    driver.settings(straight_speed=100, turn_rate=800)
+    await driver.straight(-200, Stop.BRAKE, True)
+    await driver.turn(15)
+    for count in range(4):
+        await driver.turn(-30)
+        await driver.turn(30)
+    await driver.turn(-15)
+    await wait(2000)
+    await multitask(waveArms(200, 60, 3), crazeMove())
+    await wait(1500)
+    await reset()
+
+
+async def getUp():
+    hub.display.icon(angry)
+    leftArm.run(-50)
+    rightArm.run(-50)
+    driver.drive(-200, 0)
+    while await fallen.distance() < 400:
+        await wait(0)
+    await wait(700)
+    leftArm.stop()
+    rightArm.stop()
+    await wait(500)
+    driver.stop()
+    await resetArms()
+    driver.turn(360, Stop.BRAKE, True)
+    await wait(600)
+    await reset()
+
+
+async def alone1():
+    global aloneTime
+    for count in range(2):
+        await driver.turn(-30)
+        await driver.turn(30)
+    aloneTime = aloneTime + 1
+
+
+async def alone2():
+    global aloneTime
+    for count in range(2):
+        await driver.straight(50)
+        await driver.straight(-50)
+    aloneTime = aloneTime + 1
+
+
+async def alone3():
+    await driver.turn(180, Stop.BRAKE, True)
+    distance_limit = 1000
+    if await fallen.distance() > distance_limit:
+        await driver.arc(
+            randint(-700, 700), distance=randint(200, 500), then=Stop.BRAKE, wait=True
+        )
+    else:
+        await driver.turn(90, Stop.BRAKE, True)
+        if await fallen.distance() > distance_limit:
+            await driver.arc(
+                randint(-700, 700),
+                distance=randint(200, 500),
+                then=Stop.BRAKE,
+                wait=True,
+            )
+        else:
+            await driver.turn(-180, Stop.BRAKE, True)
+            if await fallen.distance() > distance_limit:
+                await driver.arc(
+                    randint(-700, 700),
+                    distance=randint(200, 500),
+                    then=Stop.BRAKE,
+                    wait=True,
+                )
+
+    await reset()
+
+
+async def main():
+    global aloneTime
+    await reset()
+
+    while True:
+        # print(await fallen.distance())
+        colorReading = await head.color()
+
+        if colorReading == Color.GREEN:
+            await happyDance()
+        elif colorReading == Color.BLUE:
+            await sadWalk()
+        elif colorReading == Color.RED:
+            await angryCharge()
+        elif colorReading == Color.YELLOW:
+            await crazeAct()
+        elif await fallen.distance() < 110:
+            if hub.imu.up() == Side.BOTTOM:
+                await getUp()
+            else:
+                await driver.straight(-50, Stop.BRAKE, True)
+        elif hub.imu.up() == Side.BACK:
+            hub.display.icon(upsideDown)
+            while hub.imu.up() == Side.BACK:
+                await wait(0)
+            await reset()
+        elif hub.imu.up() == Side.TOP:
+            hub.display.icon(really)
+            while hub.imu.up() == Side.TOP:
+                await wait(0)
+            await reset()
+        elif aloneTime == 5:
+            await alone1()
+        elif aloneTime == 10:
+            await alone2()
+        elif aloneTime == 15:
+            await alone3()
+        else:
+            aloneTime = aloneTime + 1
+
+        await wait(1000)
+
+
+run_task(main())
