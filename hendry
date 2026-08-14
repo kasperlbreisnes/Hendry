@@ -18,9 +18,18 @@ head.detectable_colors(
 driver = DriveBase(leftWheel, rightWheel, 56, 106)
 colorReading = Color.NONE
 aloneTime = 0
+blinkTimer = 0
+blinkLimit = 0
 
 neutral = [
     [0, 100, 0, 100, 0],
+    [0, 100, 0, 100, 0],
+    [0, 0, 0, 0, 0],
+    [0, 100, 100, 100, 0],
+    [0, 0, 0, 0, 0],
+]
+blink = [
+    [0, 0, 0, 0, 0],
     [0, 100, 0, 100, 0],
     [0, 0, 0, 0, 0],
     [0, 100, 100, 100, 0],
@@ -243,7 +252,10 @@ async def alone3():
 
 async def main():
     global aloneTime
+    global blinkTimer
+    global blinkLimit
     await reset()
+    blinkLimit = randint(2, 4)
 
     while True:
         # print(await fallen.distance())
@@ -272,14 +284,22 @@ async def main():
             while hub.imu.up() == Side.TOP:
                 await wait(0)
             await reset()
-        elif aloneTime == 5:
+        elif aloneTime == 8:
             await alone1()
-        elif aloneTime == 10:
+        elif aloneTime == 12:
             await alone2()
-        elif aloneTime == 15:
+        elif aloneTime == 18:
             await alone3()
         else:
             aloneTime = aloneTime + 1
+            blinkTimer = blinkTimer + 1
+
+        if blinkTimer == blinkLimit:
+            hub.display.icon(blink)
+            await wait(200)
+            hub.display.icon(neutral)
+            blinkTimer = 0
+            blinkLimit = randint(2, 4)
 
         await wait(1000)
 
